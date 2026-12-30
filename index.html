@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>教定區 Polo 衫顏色投票</title>
+<style>
+:root{--bg:#f6f8fb;--card:#fff;--ink:#16233b;--mute:#5d6b82;--line:#dbe3ee;--accent:#1c4fb3;--ok:#1a7f4b;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#10151f;--card:#18202e;--ink:#e8eef8;--mute:#9aa8bf;--line:#2a3548;--accent:#6c9cff;--ok:#5fd08e;--bad:#ff8a80}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:980px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.5rem;margin:.2em 0}
+.sub{color:var(--mute);margin:0 0 18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:14px}
+.views{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.view{margin:0;display:flex;flex-direction:column;gap:2px;min-width:0}
+.view figcaption{font-size:.8rem;color:var(--mute);text-align:center}
+.view .imgbox{aspect-ratio:1/1.1}
+.ph{color:#9aa4b5;font-size:.8rem;text-align:center;padding:8px}
+.opt{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;cursor:pointer;display:flex;flex-direction:column;gap:8px;min-width:0}
+.opt.sel{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 25%,transparent)}
+.imgbox{background:#fff;border-radius:10px;aspect-ratio:4/4.4;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.imgbox img{max-width:100%;max-height:100%;object-fit:contain}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.name{font-weight:700;display:flex;align-items:center;gap:8px}
+.dot{width:16px;height:16px;border-radius:50%;border:1px solid var(--line);display:inline-block}
+.tabs{display:flex;gap:4px}
+.tabs button{font:inherit;font-size:.85rem;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:2px 12px;cursor:pointer}
+.tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.pick{display:flex;align-items:center;gap:8px;font-size:.95rem;color:var(--mute)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:18px}
+label{font-weight:600;display:block;margin-bottom:4px}
+input[type=text]{font:inherit;width:100%;max-width:340px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.btn{font:inherit;font-weight:700;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:10px 22px;cursor:pointer;margin-top:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+#msg{margin-top:10px;min-height:1.5em;font-weight:600}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.bar{display:grid;grid-template-columns:90px 1fr 48px;gap:10px;align-items:center;margin:8px 0}
+.track{background:var(--bg);border-radius:999px;height:16px;overflow:hidden;border:1px solid var(--line)}
+.fill{height:100%;background:var(--accent);border-radius:999px;transition:width .3s}
+details{margin-top:12px}
+.voters{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.9rem}
+.note{color:var(--mute);font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+<h1>教定區 Polo 衫・顏色投票</h1>
+<p class="sub">點選喜歡的顏色，輸入姓名後送出。這是<strong>記名投票</strong>，每個姓名只能投一票，送出後不能更改。</p>
+
+<div class="grid" id="grid"></div>
+
+<div class="panel">
+  <label for="voter">你的姓名</label>
+  <input type="text" id="voter" maxlength="20" placeholder="請輸入全名" autocomplete="off">
+  <div class="pick">已選顏色：<strong id="picked">尚未選擇</strong></div>
+  <button class="btn" id="submit" disabled>送出投票</button>
+  <div id="msg" role="status"></div>
+</div>
+
+<div class="panel">
+  <div class="row"><strong>目前結果</strong><span class="note" id="total">0 票</span></div>
+  <div id="bars"></div>
+  <details><summary>投票名單（記名）</summary><div class="voters" id="voters"></div></details>
+</div>
+<p class="note">每個姓名只能投一票（比對時忽略空白與大小寫）。</p>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script>
+const OPTIONS=[
+ {key:"navy",name:"深藍",color:"#1b2d6b"},
+ {key:"green",name:"墨綠",color:"#0f3d2b"},
+ {key:"skyblue",name:"天空藍",color:"#a9d8f5"},
+ {key:"charcoal",name:"炭灰",color:"#4a4d52"},
+ {key:"lavender",name:"淡紫",color:"#b9a0e0"},
+ {key:"sage",name:"灰綠",color:"#9dc7a4"}
+];
+let selected=null, db=null, votes=[], view={};
+const $=id=>document.getElementById(id);
+const norm=s=>s.normalize("NFKC").trim().toLowerCase().replace(/\s+/g,"");
+async function idOf(name){
+  const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(norm(name)));
+  return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("").slice(0,32);
+}
+function setMsg(t,c){const m=$("msg");m.textContent=t;m.className=c||""}
+
+function build(){
+  const g=$("grid");
+  const VIEWS=[["front","正面"],["back","背面"],["male","男模穿搭"],["female","女模穿搭"]];
+  OPTIONS.forEach(o=>{
+    const d=document.createElement("div");d.className="opt";d.dataset.key=o.key;
+    const vs=document.createElement("div");vs.className="views";
+    VIEWS.forEach(([v,t])=>{
+      const f=document.createElement("figure");f.className="view";
+      const box=document.createElement("div");box.className="imgbox";
+      const img=document.createElement("img");img.alt=o.name+" Polo 衫"+t;img.loading="lazy";
+      img.addEventListener("error",()=>{box.textContent="";const p=document.createElement("div");p.className="ph";p.textContent="穿搭圖準備中";box.appendChild(p)});
+      img.src=`${o.key}_${v}.jpg`;box.appendChild(img);
+      const c=document.createElement("figcaption");c.textContent=t;
+      f.append(box,c);vs.appendChild(f);
+    });
+    const row=document.createElement("div");row.className="row";
+    const nm=document.createElement("div");nm.className="name";
+    const dot=document.createElement("span");dot.className="dot";dot.style.background=o.color;
+    nm.append(dot,document.createTextNode(o.name));
+    row.appendChild(nm);d.append(vs,row);
+    d.addEventListener("click",()=>choose(o.key));
+    g.appendChild(d);
+  });
+}
+function choose(k){
+  selected=k;
+  document.querySelectorAll(".opt").forEach(e=>e.classList.toggle("sel",e.dataset.key===k));
+  $("picked").textContent=OPTIONS.find(o=>o.key===k).name;
+  refreshBtn();
+}
+function refreshBtn(){$("submit").disabled=!(db&&selected&&norm($("voter").value).length>0)}
+function renderResults(){
+  const counts=Object.fromEntries(OPTIONS.map(o=>[o.key,0]));
+  votes.forEach(v=>{if(v.choice in counts)counts[v.choice]++});
+  const total=votes.length,max=Math.max(1,...Object.values(counts));
+  $("total").textContent=total+" 票";
+  const bars=$("bars");bars.textContent="";
+  OPTIONS.forEach(o=>{
+    const r=document.createElement("div");r.className="bar";
+    const l=document.createElement("span");l.textContent=o.name;
+    const t=document.createElement("div");t.className="track";
+    const f=document.createElement("div");f.className="fill";f.style.width=(counts[o.key]/max*100)+"%";f.style.background=o.color==="#a9d8f5"||o.color==="#9dc7a4"||o.color==="#b9a0e0"?o.color:o.color;t.appendChild(f);
+    const n=document.createElement("span");n.textContent=counts[o.key];
+    r.append(l,t,n);bars.appendChild(r);
+  });
+  const vv=$("voters");vv.textContent="";
+  votes.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach(v=>{
+    const c=document.createElement("span");c.className="chip";
+    const o=OPTIONS.find(x=>x.key===v.choice);
+    c.textContent=v.name+"：" +(o?o.name:"?");vv.appendChild(c);
+  });
+}
+async function submit(){
+  const name=$("voter").value.trim();
+  if(!name||!selected||!db)return;
+  $("submit").disabled=true;setMsg("送出中…");
+  try{
+    const ref=db.collection("votes").doc(await idOf(name));
+    try{await ref.set({name,choice:selected,ts:Date.now()})}
+    catch(e){
+      if(e&&e.code==="permission-denied"){setMsg("「"+name+"」已經投過票了，每個姓名只能投一次。","bad");refreshBtn();return}
+      throw e;
+    }
+    setMsg("投票成功！謝謝 "+name+"。","ok");
+    $("voter").value="";$("submit").disabled=true;
+  }catch(e){setMsg("送出失敗，請稍後再試。","bad");refreshBtn()}
+}
+build();
+$("voter").addEventListener("input",refreshBtn);
+$("submit").addEventListener("click",submit);
+renderResults();
+try{
+  firebase.initializeApp(FIREBASE_CONFIG);
+  db=firebase.firestore();
+  db.collection("votes").onSnapshot(sn=>{votes=sn.docs.map(d=>d.data());renderResults()},
+    ()=>setMsg("無法讀取票數，請稍後再試。","bad"));
+  refreshBtn();
+}catch(e){setMsg("投票資料庫尚未設定。","bad")}
+</script>
+</body>
+</html>
