@@ -18,6 +18,7 @@
 <meta name="twitter:description" content="六種顏色選一種，快來投下你的一票！">
 <meta name="twitter:image" content="https://greenmail1011.github.io/polo-vote/og.jpg">
 
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <style>
 :root{color-scheme:light;--bg:#f2f7fd;--card:#fff;--ink:#16233b;--mute:#5d6b82;--line:#dbe3ee;--accent:#1c4fb3;--ok:#1a7f4b;--bad:#b3261e}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -82,9 +83,6 @@ details{margin-top:12px}
 <p class="note">每個姓名只能投一票（比對時忽略空白與大小寫）。</p>
 </main>
 
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="firebase-config.js"></script>
 <script>
 const OPTIONS=[
  {key:"navy",name:"深藍",color:"#1b2d6b"},
@@ -180,13 +178,22 @@ build();
 $("voter").addEventListener("input",refreshBtn);
 $("submit").addEventListener("click",submit);
 renderResults();
-try{
-  firebase.initializeApp(FIREBASE_CONFIG);
-  db=firebase.firestore();
-  db.collection("votes").onSnapshot(sn=>{votes=sn.docs.map(d=>d.data());renderResults()},
-    ()=>setMsg("無法讀取票數，請稍後再試。","bad"));
-  refreshBtn();
-}catch(e){setMsg("投票資料庫尚未設定。","bad")}
+function loadJS(u){return new Promise((ok,no)=>{const e=document.createElement("script");e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
+function initDB(){
+  try{
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db=firebase.firestore();
+    db.collection("votes").onSnapshot(sn=>{votes=sn.docs.map(d=>d.data());renderResults()},
+      ()=>setMsg("無法讀取票數，請稍後再試。","bad"));
+    refreshBtn();
+  }catch(e){setMsg("投票資料庫尚未設定。","bad")}
+}
+setMsg("連線中…");
+loadJS("firebase-config.js")
+ .then(()=>loadJS("https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"))
+ .then(()=>loadJS("https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"))
+ .then(()=>{setMsg("");initDB()})
+ .catch(()=>setMsg("無法連線到投票資料庫，請檢查網路後重新整理。","bad"));
 </script>
 </body>
 </html>
