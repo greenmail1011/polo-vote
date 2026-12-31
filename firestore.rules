@@ -4,11 +4,12 @@ service cloud.firestore {
     match /votes/{id} {
       allow read: if true;
       // 只能新增；文件編號是姓名雜湊，同一姓名第二次寫入會被擋（等於 update）
-      allow create: if request.resource.data.keys().hasOnly(['name','choice','ts'])
+      allow create: if request.resource.data.keys().hasOnly(['name','choice','ts','size'])
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0
         && request.resource.data.name.size() <= 30
         && request.resource.data.choice in ['navy','green','skyblue','charcoal','lavender','sage']
+        && (!('size' in request.resource.data) || request.resource.data.size in ['S','M','L','XL','2XL','3XL','4XL'])
         && request.resource.data.ts is number;
       allow update, delete: if false;
     }

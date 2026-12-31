@@ -57,19 +57,22 @@ input[type=text]{font:inherit;width:100%;max-width:340px;padding:10px 12px;borde
 details{margin-top:12px}
 .voters{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:.9rem}
+select{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-width:160px}
 .note{color:var(--mute);font-size:.85rem}
 </style>
 </head>
 <body>
 <main>
 <h1>教定區 Polo 衫・顏色投票</h1>
-<p class="sub">點選喜歡的顏色，輸入姓名後送出。每個姓名只能投一票，送出後不能更改。名單只會顯示遮蔽後的姓名（例如：李Ｏ卿）。</p>
+<p class="sub">點選喜歡的顏色，輸入姓名後送出。每個姓名只能投一票，需同時選擇尺寸，送出後不能更改。名單只會顯示遮蔽後的姓名（例如：李Ｏ卿）。</p>
 
 <div class="grid" id="grid"></div>
 
 <div class="panel">
   <label for="voter">你的姓名</label>
   <input type="text" id="voter" maxlength="20" placeholder="請輸入全名" autocomplete="off">
+  <label for="size" style="margin-top:12px">你的尺寸</label>
+  <select id="size"><option value="">請選擇尺寸</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>2XL</option><option>3XL</option><option>4XL</option></select>
   <div class="pick">已選顏色：<strong id="picked">尚未選擇</strong></div>
   <button class="btn" id="submit" disabled>送出投票</button>
   <div id="msg" role="status"></div>
@@ -78,6 +81,7 @@ details{margin-top:12px}
 <div class="panel">
   <div class="row"><strong>目前結果</strong><span class="note" id="total">0 票</span></div>
   <div id="bars"></div>
+  <div style="margin-top:10px"><strong>尺寸統計：</strong><span id="sizes" class="note">尚無資料</span></div>
   <details><summary>投票名單</summary><div class="voters" id="voters"></div></details>
 </div>
 <p class="note">每個姓名只能投一票（比對時忽略空白與大小寫）。</p>
@@ -137,7 +141,7 @@ function choose(k){
   $("picked").textContent=OPTIONS.find(o=>o.key===k).name;
   refreshBtn();
 }
-function refreshBtn(){$("submit").disabled=!(db&&selected&&norm($("voter").value).length>0)}
+function refreshBtn(){$("submit").disabled=!(db&&selected&&$("size").value&&norm($("voter").value).length>0)}
 function renderResults(){
   const counts=Object.fromEntries(OPTIONS.map(o=>[o.key,0]));
   votes.forEach(v=>{if(v.choice in counts)counts[v.choice]++});
@@ -152,11 +156,14 @@ function renderResults(){
     const n=document.createElement("span");n.textContent=counts[o.key];
     r.append(l,t,n);bars.appendChild(r);
   });
+  const SZ=["S","M","L","XL","2XL","3XL","4XL"],sc={};
+  votes.forEach(v=>{if(v.size)sc[v.size]=(sc[v.size]||0)+1});
+  $("sizes").textContent=SZ.filter(z=>sc[z]).map(z=>z+" × "+sc[z]).join("　")||"尚無資料";
   const vv=$("voters");vv.textContent="";
   votes.slice().sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach(v=>{
     const c=document.createElement("span");c.className="chip";
     const o=OPTIONS.find(x=>x.key===v.choice);
-    c.textContent=v.name+"：" +(o?o.name:"?");vv.appendChild(c);
+    c.textContent=v.name+"：" +(o?o.name:"?")+(v.size?"／"+v.size:"");vv.appendChild(c);
   });
 }
 async function submit(){
@@ -165,7 +172,7 @@ async function submit(){
   $("submit").disabled=true;setMsg("送出中…");
   try{
     const ref=db.collection("votes").doc(await idOf(name));
-    try{await ref.set({name:mask(name),choice:selected,ts:Date.now()})}
+    try{await ref.set({name:mask(name),choice:selected,size:$("size").value,ts:Date.now()})}
     catch(e){
       if(e&&e.code==="permission-denied"){setMsg("「"+name+"」已經投過票了，每個姓名只能投一次。","bad");refreshBtn();return}
       throw e;
@@ -176,6 +183,7 @@ async function submit(){
 }
 build();
 $("voter").addEventListener("input",refreshBtn);
+$("size").addEventListener("change",refreshBtn);
 $("submit").addEventListener("click",submit);
 renderResults();
 function loadJS(u){return new Promise((ok,no)=>{const e=document.createElement("script");e.src=u;e.onload=ok;e.onerror=no;document.head.appendChild(e)})}
