@@ -64,7 +64,7 @@ select{font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius
 <body>
 <main>
 <h1>教定區 Polo 衫・顏色投票</h1>
-<p class="sub">點選喜歡的顏色，輸入姓名後送出。每個姓名只能投一票，需同時選擇尺寸，送出後不能更改。名單只會顯示遮蔽後的姓名（例如：李Ｏ卿）。</p>
+<p class="sub">點選喜歡的顏色，輸入姓名後送出。每個姓名只能投一票，需同時選擇尺寸，送出後不能更改。先前投票時漏填尺寸的人，請輸入同一個姓名並選擇尺寸（顏色任選，不會改變原本的票）再送出即可補填。名單只會顯示遮蔽後的姓名（例如：李Ｏ卿）。</p>
 
 <div class="grid" id="grid"></div>
 
@@ -174,7 +174,16 @@ async function submit(){
     const ref=db.collection("votes").doc(await idOf(name));
     try{await ref.set({name:mask(name),choice:selected,size:$("size").value,ts:Date.now()})}
     catch(e){
-      if(e&&e.code==="permission-denied"){setMsg("「"+name+"」已經投過票了，每個姓名只能投一次。","bad");refreshBtn();return}
+      if(e&&e.code==="permission-denied"){
+        try{
+          const snap=await ref.get();
+          if(snap.exists&&!snap.data().size){
+            await ref.update({size:$("size").value});
+            setMsg("已為「"+name+"」補填尺寸 "+$("size").value+"，原本的投票顏色不變。","ok");
+            $("voter").value="";$("submit").disabled=true;return;
+          }
+        }catch(e2){}
+        setMsg("「"+name+"」已經投過票了，每個姓名只能投一次。","bad");refreshBtn();return}
       throw e;
     }
     setMsg("投票成功！謝謝 "+name+"。","ok");

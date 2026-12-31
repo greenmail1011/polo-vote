@@ -11,7 +11,10 @@ service cloud.firestore {
         && request.resource.data.choice in ['navy','green','skyblue','charcoal','lavender','sage']
         && (!('size' in request.resource.data) || request.resource.data.size in ['S','M','L','XL','2XL','3XL','4XL'])
         && request.resource.data.ts is number;
-      allow update, delete: if false;
+      allow update: if resource.data.keys().hasOnly(['name','choice','ts'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['size'])
+        && request.resource.data.size in ['S','M','L','XL','2XL','3XL','4XL'];
+      allow delete: if false;
     }
   }
 }
